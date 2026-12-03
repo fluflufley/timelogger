@@ -2,7 +2,7 @@
 
 A small personal time log. Type what you're doing and press **Start**. The app records the time you started, which also ends the previous activity. The **Log** tab shows your stats and history. You can edit entries there and export everything.
 
-- **Now**: start an activity (or tap a recent one), back-date the start ("15m ago", "at 14:05"), stop tracking, and see today's timeline.
+- **Now**: start an activity (or tap one of your top activities — ranked by time spent in the last 30 days), back-date the start ("15m ago", "at 14:05"), stop tracking, and see today's timeline.
 - **Log**: pick a range (today, yesterday, 7 or 30 days, this month, all, custom). You get totals, a per-day chart and a breakdown by activity or by `#tag`. Below that is every entry, which you can click to edit.
 - **Manual edits**: change the name, start, end or note. You can add a past entry, for example a phone call in the middle of a work block, and choose whether you went back to the work afterwards. You can also delete entries or mark time as untracked.
 - **Export**: CSV for the current range or for everything (opens in Excel or Sheets, Hebrew works), plus a JSON backup you can restore later.

@@ -1,6 +1,6 @@
 import {
   LocalStore, createFirebaseStore, newId, readLocalEntries, clearLocalEntries, sanitize, RULES_MSG,
-} from './store.js?v=8';
+} from './store.js?v=9';
 
 /* =============================================================== helpers */
 
@@ -233,16 +233,30 @@ function renderSync() {
   dot.title = text;
 }
 
-function renderDatalist() {
-  const seen = new Set();
-  const opts = [];
-  for (let i = state.entries.length - 1; i >= 0 && opts.length < 200; i--) {
-    const a = state.entries[i].activity;
-    if (!a || seen.has(norm(a))) continue;
-    seen.add(norm(a));
-    opts.push(`<option value="${esc(a)}"></option>`);
+// Activities ranked by time spent: last 30 days first, then everything older
+// by all-time total. Each comes with its most recent spelling.
+function rankedActivities() {
+  const now = Date.now();
+  const since = now - 30 * DAY;
+  const by = new Map();
+  for (const e of withEnds(state.entries, now)) {
+    if (!e.activity) continue;
+    const k = actKey(e.activity);
+    const g = by.get(k) || { label: e.activity, recent: 0, all: 0, last: 0 };
+    const dur = e.end - e.start;
+    g.all += dur;
+    g.recent += Math.max(0, Math.min(e.end, now) - Math.max(e.start, since));
+    if (e.start >= g.last) { g.last = e.start; g.label = e.activity; }
+    by.set(k, g);
   }
-  $('#activityList').innerHTML = opts.join('');
+  return [...by.entries()]
+    .map(([key, g]) => ({ key, ...g }))
+    .sort((a, b) => (b.recent - a.recent) || (b.all - a.all));
+}
+
+function renderDatalist() {
+  $('#activityList').innerHTML = rankedActivities().slice(0, 200)
+    .map((g) => `<option value="${esc(g.label)}"></option>`).join('');
 }
 
 function renderNow() {
@@ -266,16 +280,12 @@ function renderNow() {
   $$('#offsetSeg button').forEach((b) => b.classList.toggle('on', b.dataset.off === state.offset));
   $('#customTime').hidden = state.offset !== 'custom';
 
-  // recent chips
-  const seen = new Set(cur ? [norm(cur.activity)] : []);
-  const chips = [];
-  for (let i = state.entries.length - 1; i >= 0 && chips.length < 8; i--) {
-    const a = state.entries[i].activity;
-    if (!a || seen.has(norm(a))) continue;
-    seen.add(norm(a));
-    chips.push(`<button type="button" class="chip" data-act="${esc(a)}" style="--c:${colorFor(actKey(a))}" dir="auto">${withTags(a)}</button>`);
-  }
-  $('#recentChips').innerHTML = chips.join('');
+  // suggestion chips: what you spend the most time on
+  const curKey = cur ? actKey(cur.activity) : null;
+  $('#recentChips').innerHTML = rankedActivities().filter((g) => g.key !== curKey).slice(0, 8).map((g) => {
+    const tip = g.recent ? `${fmtDur(g.recent)} in the last 30 days` : `${fmtDur(g.all)} in total`;
+    return `<button type="button" class="chip" data-act="${esc(g.label)}" title="${esc(tip)}" style="--c:${colorFor(g.key)}" dir="auto">${withTags(g.label)}</button>`;
+  }).join('');
 
   // today
   const today = startOfDay(Date.now());
@@ -987,7 +997,7 @@ document.addEventListener('keydown', (e) => {
 async function boot() {
   let firebaseConfig;
   try {
-    ({ firebaseConfig } = await import('./config.js?v=8'));
+    ({ firebaseConfig } = await import('./config.js?v=9'));
   } catch (e) {
     console.error(e);
     $('#view-loading').innerHTML = `<div class="card"><p class="error">js/config.js has an error, so the app can't start.</p>
